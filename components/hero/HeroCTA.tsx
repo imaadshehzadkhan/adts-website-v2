@@ -5,72 +5,102 @@ import { motion } from "framer-motion";
 interface StatChipProps {
   value: string;
   label: string;
-  delay?: number;
 }
 
-export function StatChip({ value, label, delay = 0 }: StatChipProps) {
+export function StatChip({ value, label }: StatChipProps) {
   return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.5, delay, ease: "easeOut" }}
-      className="flex items-center gap-2 px-4 py-2 rounded-full"
+    <div
       style={{
-        background: "#F8FAFC",
+        display: "inline-flex",
+        alignItems: "center",
+        gap: "8px",
+        padding: "9px 18px",
+        borderRadius: "8px",
+        background: "white",
         border: "1px solid #E2E8F0",
+        boxShadow: "0 1px 4px rgba(15,23,42,0.05)",
       }}
     >
       <span
-        className="text-sm font-bold"
-        style={{ color: "#2563EB", fontFamily: "'Space Grotesk', sans-serif" }}
+        style={{
+          fontFamily: "'Space Grotesk', sans-serif",
+          fontWeight: 700,
+          fontSize: "15px",
+          color: "#2563EB",
+          letterSpacing: "-0.02em",
+        }}
       >
         {value}
       </span>
       <span
-        className="text-xs"
-        style={{ color: "#475569", fontFamily: "'Inter', sans-serif" }}
+        style={{
+          fontFamily: "'Inter', sans-serif",
+          fontSize: "13px",
+          color: "#64748B",
+        }}
       >
         {label}
       </span>
-    </motion.div>
+    </div>
   );
 }
 
-interface HeroCTAProps {
-  delay?: number;
-}
-
-export function HeroCTA({ delay = 0 }: HeroCTAProps) {
+export function HeroCTA() {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.7, delay, ease: [0.22, 1, 0.36, 1] }}
-      className="flex items-center gap-3 flex-wrap"
-    >
+    <div style={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
+      {/* Primary — rectangular, bold */}
       <motion.a
         href="#contact"
-        className="btn-primary inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold"
-        style={{ fontFamily: "'Space Grotesk', sans-serif" }}
-        whileHover={{ scale: 1.03 }}
-        whileTap={{ scale: 0.97 }}
+        whileHover={{ scale: 1.02, y: -2 }}
+        whileTap={{ scale: 0.98 }}
         aria-label="Book a consultation with ADTS Technologies"
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: "10px",
+          padding: "15px 32px",
+          borderRadius: "10px",
+          background: "linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)",
+          color: "white",
+          fontFamily: "'Space Grotesk', sans-serif",
+          fontWeight: 600,
+          fontSize: "16px",
+          letterSpacing: "-0.01em",
+          textDecoration: "none",
+          boxShadow: "0 8px 24px rgba(37,99,235,0.28), 0 1px 0 rgba(255,255,255,0.12) inset",
+        }}
       >
         Book Consultation
-        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-          <path d="M3 7h8M7 3l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M3.5 8h9M8.5 4L12.5 8l-4 4" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </motion.a>
+
+      {/* Secondary — outlined, rectangular */}
       <motion.a
         href="#portfolio"
-        className="btn-secondary inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold"
-        style={{ fontFamily: "'Space Grotesk', sans-serif" }}
-        whileHover={{ scale: 1.03 }}
-        whileTap={{ scale: 0.97 }}
-        aria-label="View ADTS portfolio"
+        whileHover={{ scale: 1.02, y: -2 }}
+        whileTap={{ scale: 0.98 }}
+        aria-label="View ADTS Technologies portfolio"
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: "10px",
+          padding: "14px 32px",
+          borderRadius: "10px",
+          background: "white",
+          color: "#0F172A",
+          fontFamily: "'Space Grotesk', sans-serif",
+          fontWeight: 600,
+          fontSize: "16px",
+          letterSpacing: "-0.01em",
+          textDecoration: "none",
+          border: "1px solid #CBD5E1",
+          boxShadow: "0 2px 8px rgba(15,23,42,0.06)",
+        }}
       >
         View Portfolio
       </motion.a>
-    </motion.div>
+    </div>
   );
 }

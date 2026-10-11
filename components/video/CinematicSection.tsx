@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef } from "react";
-import { motion, useScroll, useTransform } from "framer-motion";
+import { useRef, useState } from "react";
+import { motion, useScroll, useTransform, MotionValue } from "framer-motion";
+import { Volume2, VolumeX } from "lucide-react";
 
 const STORYBOARD_SLIDES = [
   {
@@ -23,30 +24,43 @@ const STORYBOARD_SLIDES = [
   { id: "slide-7", text: "Business Growth.", accent: "Growth", size: "hero" },
 ];
 
-// Each slide gets a portion of the scroll range
+const TOTAL = STORYBOARD_SLIDES.length + 1; // +1 for final statement
+
+// Helper: safely build a 4-point range within [start, end]
+function safeRange(start: number, end: number): [number, number, number, number] {
+  const pad = (end - start) * 0.2;
+  return [start, start + pad, end - pad, end];
+}
+
 function StorySlide({
   text,
   accent,
   size,
-  progress,
+  scrollYProgress,
+  index,
 }: {
   text: string;
   accent: string;
   size: string;
-  progress: any;
+  scrollYProgress: MotionValue<number>;
+  index: number;
 }) {
-  const opacity = useTransform(progress, [0, 0.15, 0.75, 1], [0, 1, 1, 0]);
-  const blur = useTransform(progress, [0, 0.2, 0.8, 1], [12, 0, 0, 12]);
-  const y = useTransform(progress, [0, 0.2, 0.8, 1], [30, 0, 0, -20]);
+  const start = index / TOTAL;
+  const end = (index + 1) / TOTAL;
+  const range = safeRange(start, end);
+
+  const opacity = useTransform(scrollYProgress, range, [0, 1, 1, 0]);
+  const y = useTransform(scrollYProgress, [range[0], range[1]], [30, 0]);
+  const blurRaw = useTransform(scrollYProgress, [range[0], range[1], range[2], range[3]], [14, 0, 0, 14]);
+  const filterVal = useTransform(blurRaw, (v: number) => `blur(${v}px)`);
 
   const fontSize =
     size === "hero"
-      ? "clamp(56px, 10vw, 120px)"
+      ? "clamp(56px, 9vw, 108px)"
       : size === "large"
-      ? "clamp(32px, 5vw, 64px)"
-      : "clamp(24px, 3.5vw, 48px)";
+      ? "clamp(32px, 5vw, 60px)"
+      : "clamp(24px, 3.5vw, 44px)";
 
-  // Highlight accent word in blue
   const parts = text.split(new RegExp(`(${accent})`, "i"));
 
   return (
@@ -62,7 +76,7 @@ function StorySlide({
           color: "white",
           lineHeight: 1.1,
           letterSpacing: "-0.03em",
-          filter: useTransform(blur, (v) => `blur(${v}px)`),
+          filter: filterVal,
           maxWidth: "900px",
         }}
       >
@@ -80,10 +94,18 @@ function StorySlide({
   );
 }
 
-// Final statement
-function FinalStatement({ progress }: { progress: any }) {
-  const opacity = useTransform(progress, [0, 0.2, 0.8, 1], [0, 1, 1, 0]);
-  const y = useTransform(progress, [0, 0.2], [40, 0]);
+function FinalStatement({
+  scrollYProgress,
+}: {
+  scrollYProgress: MotionValue<number>;
+}) {
+  const index = STORYBOARD_SLIDES.length;
+  const start = index / TOTAL;
+  const end = (index + 1) / TOTAL;
+  const range = safeRange(start, end);
+
+  const opacity = useTransform(scrollYProgress, range, [0, 1, 1, 0]);
+  const y = useTransform(scrollYProgress, [range[0], range[1]], [40, 0]);
 
   return (
     <motion.div
@@ -94,7 +116,7 @@ function FinalStatement({ progress }: { progress: any }) {
         <p
           style={{
             fontFamily: "'Space Grotesk', sans-serif",
-            fontSize: "clamp(28px, 5vw, 64px)",
+            fontSize: "clamp(28px, 5vw, 72px)",
             fontWeight: 700,
             color: "white",
             lineHeight: 1.15,
@@ -107,23 +129,23 @@ function FinalStatement({ progress }: { progress: any }) {
         <p
           style={{
             fontFamily: "'Space Grotesk', sans-serif",
-            fontSize: "clamp(28px, 5vw, 64px)",
+            fontSize: "clamp(28px, 5vw, 72px)",
             fontWeight: 700,
-            color: "rgba(255,255,255,0.7)",
+            color: "rgba(255,255,255,0.5)",
             lineHeight: 1.15,
             letterSpacing: "-0.03em",
-            marginTop: "0.25em",
+            marginTop: "0.2em",
           }}
         >
           Serving Clients Worldwide.
         </p>
-        {/* ADTS badge */}
+
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           whileInView={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.4, duration: 0.6 }}
+          transition={{ delay: 0.3, duration: 0.6 }}
           viewport={{ once: true }}
-          className="mt-8 flex justify-center"
+          className="mt-10 flex justify-center"
         >
           <div
             className="inline-flex items-center gap-3 px-6 py-3 rounded-full"
@@ -137,6 +159,7 @@ function FinalStatement({ progress }: { progress: any }) {
               className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-bold"
               style={{
                 background: "linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)",
+                fontFamily: "'Space Grotesk', sans-serif",
               }}
             >
               AD
@@ -154,7 +177,34 @@ function FinalStatement({ progress }: { progress: any }) {
   );
 }
 
-// Mountain silhouette at bottom of video section
+function ProgressDot({
+  index,
+  scrollYProgress,
+}: {
+  index: number;
+  scrollYProgress: MotionValue<number>;
+}) {
+  const start = index / TOTAL;
+  const end = (index + 1) / TOTAL;
+  const range = safeRange(start, end);
+
+  const scale = useTransform(scrollYProgress, range, [1, 1.6, 1.6, 1]);
+  const opacity = useTransform(scrollYProgress, range, [0.25, 1, 1, 0.25]);
+
+  return (
+    <motion.div
+      style={{
+        width: 5,
+        height: 5,
+        borderRadius: "50%",
+        background: "white",
+        scale,
+        opacity,
+      }}
+    />
+  );
+}
+
 function CinematicMountains() {
   return (
     <svg
@@ -171,15 +221,13 @@ function CinematicMountains() {
       aria-hidden="true"
       preserveAspectRatio="none"
     >
-      {/* Far mountains */}
       <path
         d="M0 120L180 30L300 75L450 15L580 55L720 0L860 45L1000 20L1140 60L1280 25L1440 70V120H0Z"
         fill="rgba(255,255,255,0.04)"
       />
-      {/* Near mountains */}
       <path
         d="M0 120L120 70L240 100L380 50L500 85L640 40L760 80L900 35L1040 75L1180 45L1320 90L1440 55V120H0Z"
-        fill="rgba(255,255,255,0.07)"
+        fill="rgba(255,255,255,0.065)"
       />
     </svg>
   );
@@ -187,102 +235,104 @@ function CinematicMountains() {
 
 export default function CinematicSection() {
   const containerRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [isMuted, setIsMuted] = useState(true);
 
-  // Total scroll range for the section
+  const toggleSound = () => {
+    if (videoRef.current) {
+      videoRef.current.muted = !videoRef.current.muted;
+      setIsMuted(videoRef.current.muted);
+    }
+  };
+
   const { scrollYProgress } = useScroll({
     target: containerRef,
     offset: ["start start", "end end"],
   });
 
-  // Each slide gets 1/(n+1) of the range
-  const TOTAL = STORYBOARD_SLIDES.length + 1;
-  function slideProgress(index: number) {
-    const start = index / TOTAL;
-    const end = (index + 1) / TOTAL;
-    return useTransform(scrollYProgress, [start, end], [0, 1]);
-  }
-
   return (
-    <div ref={containerRef} style={{ height: `${(STORYBOARD_SLIDES.length + 2) * 100}vh` }}>
+    <div
+      ref={containerRef}
+      style={{ height: `${(STORYBOARD_SLIDES.length + 2) * 100}vh` }}
+      id="story"
+      aria-label="ADTS story section"
+    >
       {/* Sticky cinematic viewport */}
       <div
         className="sticky top-0 h-screen overflow-hidden"
-        style={{ background: "#0A0F1A" }}
+        style={{ background: "#070D1A" }}
       >
-        {/* Video placeholder — replace src with actual video */}
+        {/* Video element */}
         <video
+          ref={videoRef}
           autoPlay
           muted
           loop
           playsInline
           aria-hidden="true"
           className="absolute inset-0 w-full h-full object-cover"
-          style={{ opacity: 0.15 }}
+          style={{ opacity: 0.4 }}
         >
-          {/* Placeholder: No src. Replace with actual video file */}
+          <source src="/images/adts-hero-web.mp4" type="video/mp4" />
         </video>
 
-        {/* Dark overlay */}
+        {/* Cinematic dark overlay */}
         <div
           className="absolute inset-0"
           style={{
             background:
-              "linear-gradient(to bottom, rgba(10,15,26,0.3) 0%, rgba(10,15,26,0.7) 100%)",
+              "linear-gradient(to bottom, rgba(7,13,26,0.4) 0%, rgba(7,13,26,0.75) 100%)",
           }}
           aria-hidden="true"
         />
 
-        {/* Subtle radial glow from center */}
+        {/* Subtle blue radial glow */}
         <div
           className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              "radial-gradient(ellipse at center, rgba(37, 99, 235, 0.12) 0%, transparent 65%)",
+              "radial-gradient(ellipse 80% 60% at 50% 50%, rgba(37, 99, 235, 0.1) 0%, transparent 70%)",
           }}
           aria-hidden="true"
         />
 
-        {/* Storyboard slides */}
-        <div className="absolute inset-0" aria-live="polite" aria-atomic="true">
+        {/* Story slides */}
+        <div className="absolute inset-0" role="region" aria-label="Story slides">
           {STORYBOARD_SLIDES.map((slide, i) => (
             <StorySlide
               key={slide.id}
               text={slide.text}
               accent={slide.accent}
               size={slide.size}
-              progress={slideProgress(i)}
+              scrollYProgress={scrollYProgress}
+              index={i}
             />
           ))}
-          <FinalStatement progress={slideProgress(STORYBOARD_SLIDES.length)} />
+          <FinalStatement scrollYProgress={scrollYProgress} />
         </div>
 
         {/* Progress dots */}
         <div
-          className="absolute right-8 top-1/2 -translate-y-1/2 flex flex-col gap-2"
+          className="absolute right-8 top-1/2 -translate-y-1/2 flex flex-col gap-2.5"
           aria-hidden="true"
         >
-          {[...Array(STORYBOARD_SLIDES.length + 1)].map((_, i) => (
-            <ProgressDot
-              key={i}
-              index={i}
-              total={TOTAL}
-              scrollYProgress={scrollYProgress}
-            />
+          {[...Array(TOTAL)].map((_, i) => (
+            <ProgressDot key={i} index={i} scrollYProgress={scrollYProgress} />
           ))}
         </div>
 
-        {/* Mountain silhouette */}
+        {/* Mountain silhouette — Kashmiri identity */}
         <CinematicMountains />
 
         {/* Section label */}
-        <div
-          className="absolute top-8 left-1/2 -translate-x-1/2"
-        >
+        <div className="absolute top-10 left-1/2 -translate-x-1/2">
           <p
-            className="text-xs tracking-[0.25em] uppercase"
             style={{
-              color: "rgba(255,255,255,0.3)",
+              color: "rgba(255,255,255,0.28)",
               fontFamily: "'Inter', sans-serif",
+              fontSize: "11px",
+              letterSpacing: "0.25em",
+              textTransform: "uppercase",
             }}
           >
             Our Story
@@ -290,33 +340,5 @@ export default function CinematicSection() {
         </div>
       </div>
     </div>
-  );
-}
-
-function ProgressDot({
-  index,
-  total,
-  scrollYProgress,
-}: {
-  index: number;
-  total: number;
-  scrollYProgress: any;
-}) {
-  const start = index / total;
-  const end = (index + 1) / total;
-  const scale = useTransform(scrollYProgress, [start - 0.05, start + 0.05, end - 0.05, end], [1, 1.5, 1.5, 1]);
-  const opacity = useTransform(scrollYProgress, [start - 0.05, start + 0.05, end - 0.05, end], [0.3, 1, 1, 0.3]);
-
-  return (
-    <motion.div
-      style={{
-        width: 5,
-        height: 5,
-        borderRadius: "50%",
-        background: "white",
-        scale,
-        opacity,
-      }}
-    />
   );
 }

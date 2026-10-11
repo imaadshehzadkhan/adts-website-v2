@@ -1,252 +1,252 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { motion, useScroll, useMotionValueEvent, AnimatePresence } from "framer-motion";
-import { Sparkles, ChevronRight, Menu, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import {
+  AnimatePresence,
+  motion,
+  useMotionValueEvent,
+  useScroll,
+  useSpring,
+} from "framer-motion";
+import { ArrowRight } from "lucide-react";
+import PromptBar from "./PromptBar";
 
 const NAV_LINKS = [
   { label: "Home", href: "#home" },
-  { label: "Services", href: "#services" },
-  { label: "Products", href: "#products" },
-  { label: "Portfolio", href: "#portfolio" },
   { label: "About", href: "#about" },
+  { label: "Services", href: "#services" },
+  { label: "Portfolio", href: "#portfolio" },
+  { label: "Products", href: "#products" },
   { label: "Contact", href: "#contact" },
 ];
 
-const SUGGESTED_PROMPTS = [
-  "Business Software",
-  "School Website",
-  "Mobile App",
-  "AI Assistant",
-  "Digital Branding",
-  "Pricing",
-  "Portfolio",
-];
+const EASE = [0.16, 1, 0.3, 1] as const;
 
-const PLACEHOLDER_CYCLE = [
-  "What would you like to build today?",
-  "Need a custom mobile app?",
-  "Looking for AI solutions?",
-  "Want to grow your business online?",
-  "Build a school management system?",
-];
+/* ─── Logo: mark glides in along its slant, wordmark wipes in ─── */
+function BrandLogo() {
+  return (
+    <a href="#home" className="brand-logo" aria-label="ADTS Technologies — Home">
+      <motion.span
+        style={{ position: "absolute", inset: 0 }}
+        initial={{ opacity: 0, x: -14, y: 10 }}
+        animate={{ opacity: 1, x: 0, y: 0 }}
+        transition={{ duration: 0.9, ease: EASE, delay: 0.15 }}
+      >
+        <Image src="/brand/adts-mark.svg" alt="" fill unoptimized preload />
+      </motion.span>
+      <motion.span
+        style={{ position: "absolute", inset: 0 }}
+        initial={{ clipPath: "inset(0 100% 0 0)" }}
+        animate={{ clipPath: "inset(0 0% 0 0)" }}
+        transition={{ duration: 1.0, ease: EASE, delay: 0.35 }}
+      >
+        <Image src="/brand/adts-wordmark.svg" alt="ADTS Technologies" fill unoptimized preload />
+      </motion.span>
+    </a>
+  );
+}
+
+/* ─── Which section is on screen (for the active-link dot) ─── */
+function useActiveSection(ids: string[]) {
+  const [active, setActive] = useState(ids[0]);
+  useEffect(() => {
+    const els = ids.map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
+    if (!els.length) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (visible) setActive(visible.target.id);
+      },
+      { rootMargin: "-35% 0px -55% 0px", threshold: [0, 0.25, 0.5, 1] }
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [ids]);
+  return active;
+}
+
+const SECTION_IDS = NAV_LINKS.map((l) => l.href.slice(1));
 
 export default function FloatingNav() {
   const [scrolled, setScrolled] = useState(false);
-  const [activeChip, setActiveChip] = useState(0);
-  const [placeholderIdx, setPlaceholderIdx] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
-  const { scrollY } = useScroll();
+  const [askOpen, setAskOpen] = useState(false);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const active = useActiveSection(SECTION_IDS);
+  const shellRef = useRef<HTMLDivElement>(null);
 
-  useMotionValueEvent(scrollY, "change", (latest) => {
-    setScrolled(latest > 40);
+  const { scrollY, scrollYProgress } = useScroll();
+  const progress = useSpring(scrollYProgress, { stiffness: 140, damping: 30, mass: 0.3 });
+
+  useMotionValueEvent(scrollY, "change", (y) => {
+    const s = y > 24;
+    setScrolled(s);
+    if (!s) setAskOpen(false);
   });
 
-  // Cycle placeholder text
+  // lock page scroll behind the mobile sheet
   useEffect(() => {
-    const t = setInterval(() => {
-      setPlaceholderIdx((i) => (i + 1) % PLACEHOLDER_CYCLE.length);
-    }, 3000);
-    return () => clearInterval(t);
-  }, []);
+    document.body.style.overflow = menuOpen ? "hidden" : "";
+    return () => { document.body.style.overflow = ""; };
+  }, [menuOpen]);
 
-  // Cycle chip highlight
+  // close the floating prompt on Escape / outside click
   useEffect(() => {
-    const t = setInterval(() => {
-      setActiveChip((i) => (i + 1) % SUGGESTED_PROMPTS.length);
-    }, 2200);
-    return () => clearInterval(t);
-  }, []);
+    if (!askOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setAskOpen(false);
+    const onDown = (e: MouseEvent) => { if (!shellRef.current?.contains(e.target as Node)) setAskOpen(false); };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onDown);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("mousedown", onDown); };
+  }, [askOpen]);
 
   return (
     <>
-      <motion.nav
-        initial={{ y: -100, opacity: 0 }}
+      <motion.header
+        className="site-header"
+        initial={{ y: -90, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ type: "spring", stiffness: 200, damping: 28, delay: 0.15 }}
-        style={{
-          position: "fixed",
-          top: "16px",
-          left: "50%",
-          x: "-50%",
-          zIndex: 1000,
-          width: "calc(100% - 48px)",
-          maxWidth: "1280px",
-        }}
-        aria-label="Primary navigation"
+        transition={{ duration: 0.9, ease: EASE }}
       >
-        <motion.div
-          animate={{
-            paddingTop: scrolled ? "10px" : "14px",
-            paddingBottom: scrolled ? "10px" : "14px",
-          }}
-          transition={{ duration: 0.3, ease: "easeOut" }}
-          className="glass rounded-2xl shadow-xl shadow-slate-200/50 px-4 md:px-6"
-          style={{ border: "1px solid rgba(226, 232, 240, 0.8)" }}
-        >
-          <div className="flex items-center justify-between gap-4">
-            {/* Logo */}
-            <motion.a
-              href="#home"
-              className="flex items-center gap-2 flex-shrink-0"
-              whileHover={{ scale: 1.02 }}
-              aria-label="ADTS Technologies home"
-            >
-              <div
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-bold"
-                style={{ background: "linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)" }}
-              >
-                AD
-              </div>
-              <span
-                className="hidden sm:block font-semibold text-sm tracking-tight"
-                style={{ fontFamily: "'Space Grotesk', sans-serif", color: "#0F172A" }}
-              >
-                ADTS<span style={{ color: "#2563EB" }}>.</span>
-              </span>
-            </motion.a>
+        <div ref={shellRef} className={`nav-shell${scrolled ? " is-floating" : ""}${askOpen ? " is-open" : ""}`}>
+          <div className="nav-row">
+            <BrandLogo />
 
-            {/* AI Search Prompt — Center */}
-            <div className="flex-1 max-w-md hidden md:block">
-              <div
-                className="relative flex flex-col items-center gap-1.5"
-              >
-                {/* Input pill */}
-                <div
-                  className="w-full flex items-center gap-2 px-4 py-2 rounded-full cursor-text group"
-                  style={{
-                    background: "rgba(248, 250, 252, 0.9)",
-                    border: "1px solid #E2E8F0",
-                    transition: "all 0.2s ease",
-                  }}
-                  role="search"
-                  aria-label="AI-powered search prompt"
-                >
-                  <Sparkles
-                    size={14}
-                    strokeWidth={1.5}
-                    style={{ color: "#2563EB", flexShrink: 0 }}
-                  />
-                  <AnimatePresence mode="wait">
-                    <motion.span
-                      key={placeholderIdx}
-                      initial={{ opacity: 0, y: 4, filter: "blur(4px)" }}
-                      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                      exit={{ opacity: 0, y: -4, filter: "blur(4px)" }}
-                      transition={{ duration: 0.4, ease: "easeOut" }}
-                      className="text-xs flex-1 select-none"
-                      style={{ color: "#94A3B8", fontFamily: "'Inter', sans-serif" }}
-                    >
-                      {PLACEHOLDER_CYCLE[placeholderIdx]}
-                    </motion.span>
-                  </AnimatePresence>
-                  <ChevronRight size={12} strokeWidth={1.5} style={{ color: "#CBD5E1", flexShrink: 0 }} />
-                </div>
+            {/* desktop links with a sliding hover pill + active dot */}
+            <nav aria-label="Primary" className="nav-links hidden lg:flex" onMouseLeave={() => setHovered(null)}>
+              {NAV_LINKS.map((link, i) => {
+                const id = link.href.slice(1);
+                return (
+                  <motion.a
+                    key={link.label}
+                    href={link.href}
+                    className="nav-link"
+                    aria-current={active === id ? "true" : undefined}
+                    onMouseEnter={() => setHovered(link.label)}
+                    initial={{ opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.6, ease: EASE, delay: 0.3 + i * 0.05 }}
+                  >
+                    {hovered === link.label && (
+                      <motion.span layoutId="nav-hover" className="hover-pill" transition={{ type: "spring", stiffness: 420, damping: 34 }} />
+                    )}
+                    {link.label}
+                    {active === id && (
+                      <motion.span layoutId="nav-active" className="active-dot" transition={{ type: "spring", stiffness: 380, damping: 30 }} />
+                    )}
+                  </motion.a>
+                );
+              })}
+            </nav>
 
-                {/* Suggested chips */}
-                <div className="flex items-center gap-1 flex-wrap justify-center">
-                  {SUGGESTED_PROMPTS.map((chip, i) => (
-                    <motion.button
-                      key={chip}
-                      animate={{
-                        backgroundColor: activeChip === i ? "#DBEAFE" : "rgba(248, 250, 252, 0)",
-                        color: activeChip === i ? "#2563EB" : "#94A3B8",
-                        borderColor: activeChip === i ? "#BFDBFE" : "#E2E8F0",
-                      }}
-                      transition={{ duration: 0.3 }}
-                      className="text-[10px] px-2 py-0.5 rounded-full border font-medium"
-                      style={{ fontFamily: "'Inter', sans-serif" }}
-                      aria-label={`Search for ${chip}`}
-                    >
-                      {chip}
-                    </motion.button>
-                  ))}
-                </div>
-              </div>
+            <div className="nav-actions">
+              <AnimatePresence>
+                {scrolled && (
+                  <motion.button
+                    key="ask"
+                    type="button"
+                    className="ask-pill hidden md:inline-flex"
+                    onClick={() => setAskOpen((o) => !o)}
+                    aria-expanded={askOpen}
+                    initial={{ opacity: 0, scale: 0.85, width: 0 }}
+                    animate={{ opacity: 1, scale: 1, width: "auto" }}
+                    exit={{ opacity: 0, scale: 0.85, width: 0 }}
+                    transition={{ duration: 0.45, ease: EASE }}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 2c.6 4.6 3.4 7.4 10 10-6.6 2.6-9.4 5.4-10 10-.6-4.6-3.4-7.4-10-10 6.6-2.6 9.4-5.4 10-10Z" fill="#2B57D9" />
+                    </svg>
+                    Ask ADTS
+                  </motion.button>
+                )}
+              </AnimatePresence>
+
+              <a href="#contact" className="btn btn-primary nav-cta hidden sm:inline-flex">
+                Book a consultation
+                <ArrowRight className="arrow" size={16} strokeWidth={2.4} />
+              </a>
+
+              <button
+                type="button"
+                className="menu-btn lg:hidden"
+                onClick={() => setMenuOpen((o) => !o)}
+                aria-label={menuOpen ? "Close menu" : "Open menu"}
+                aria-expanded={menuOpen}
+              >
+                <motion.span animate={menuOpen ? { rotate: 45, y: 6.75 } : { rotate: 0, y: 0 }} transition={{ duration: 0.3, ease: EASE }} />
+                <motion.span animate={menuOpen ? { opacity: 0, scaleX: 0.3 } : { opacity: 1, scaleX: 1 }} transition={{ duration: 0.2 }} />
+                <motion.span animate={menuOpen ? { rotate: -45, y: -6.75 } : { rotate: 0, y: 0 }} transition={{ duration: 0.3, ease: EASE }} />
+              </button>
             </div>
+          </div>
 
-            {/* Right — Nav links + CTA */}
-            <div className="hidden lg:flex items-center gap-6 flex-shrink-0">
-              {NAV_LINKS.map((link) => (
+          {/* prompt bar: full row at the top of the page, dropdown from "Ask ADTS" once floating */}
+          <AnimatePresence initial={false}>
+            {((!scrolled && !menuOpen) || askOpen) && (
+              <motion.div
+                key={scrolled ? "ask-panel" : "prompt-row"}
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.5, ease: EASE }}
+                style={{ overflow: "hidden" }}
+              >
+                <motion.div
+                  initial={{ y: -10 }}
+                  animate={{ y: 0 }}
+                  transition={{ duration: 0.6, ease: EASE, delay: scrolled ? 0 : 0.45 }}
+                  style={{ padding: scrolled ? "4px 16px 16px" : "2px 24px 18px" }}
+                >
+                  <PromptBar autoFocus={scrolled && askOpen} compact={scrolled} />
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <motion.div className="scroll-progress" style={{ scaleX: progress }} aria-hidden="true" />
+        </div>
+      </motion.header>
+
+      {/* mobile sheet */}
+      <AnimatePresence>
+        {menuOpen && (
+          <motion.div
+            className="mobile-sheet lg:hidden"
+            initial={{ opacity: 0, clipPath: "inset(0 0 100% 0)" }}
+            animate={{ opacity: 1, clipPath: "inset(0 0 0% 0)" }}
+            exit={{ opacity: 0, clipPath: "inset(0 0 100% 0)" }}
+            transition={{ duration: 0.55, ease: EASE }}
+          >
+            <nav aria-label="Mobile">
+              {NAV_LINKS.map((link, i) => (
                 <motion.a
                   key={link.label}
                   href={link.href}
-                  whileHover={{ color: "#2563EB" }}
-                  className="text-sm font-medium transition-colors"
-                  style={{
-                    color: "#475569",
-                    fontFamily: "'Inter', sans-serif",
-                    textDecoration: "none",
-                  }}
+                  className="m-link"
+                  onClick={() => setMenuOpen(false)}
+                  initial={{ opacity: 0, y: 24 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.6, ease: EASE, delay: 0.12 + i * 0.05 }}
                 >
+                  <small>0{i + 1}</small>
                   {link.label}
                 </motion.a>
               ))}
-            </div>
-
-            <motion.a
-              href="#contact"
-              className="btn-primary hidden sm:flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold flex-shrink-0"
-              style={{ fontFamily: "'Space Grotesk', sans-serif" }}
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-              aria-label="Book a consultation with ADTS Technologies"
-            >
-              Book Consultation
-              <ChevronRight size={14} strokeWidth={2} />
-            </motion.a>
-
-            {/* Mobile menu toggle */}
-            <button
-              className="lg:hidden flex items-center justify-center w-9 h-9 rounded-xl"
-              style={{ background: "#F8FAFC", border: "1px solid #E2E8F0" }}
-              onClick={() => setMenuOpen((o) => !o)}
-              aria-label={menuOpen ? "Close menu" : "Open menu"}
-              aria-expanded={menuOpen}
-            >
-              {menuOpen ? <X size={16} style={{ color: "#0F172A" }} /> : <Menu size={16} style={{ color: "#0F172A" }} />}
-            </button>
-          </div>
-        </motion.div>
-
-        {/* Mobile menu */}
-        <AnimatePresence>
-          {menuOpen && (
+            </nav>
             <motion.div
-              initial={{ opacity: 0, y: -8, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.97 }}
-              transition={{ duration: 0.22, ease: "easeOut" }}
-              className="glass mt-2 rounded-2xl p-4 shadow-xl shadow-slate-200/50"
-              style={{ border: "1px solid rgba(226, 232, 240, 0.8)" }}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, ease: EASE, delay: 0.5 }}
+              style={{ marginTop: "auto", display: "grid", gap: 14 }}
             >
-              <div className="flex flex-col gap-1">
-                {NAV_LINKS.map((link) => (
-                  <a
-                    key={link.label}
-                    href={link.href}
-                    onClick={() => setMenuOpen(false)}
-                    className="px-3 py-2.5 rounded-xl text-sm font-medium transition-colors hover:bg-slate-50"
-                    style={{ color: "#0F172A", fontFamily: "'Inter', sans-serif", textDecoration: "none" }}
-                  >
-                    {link.label}
-                  </a>
-                ))}
-                <div className="mt-2 pt-2" style={{ borderTop: "1px solid #E2E8F0" }}>
-                  <a
-                    href="#contact"
-                    onClick={() => setMenuOpen(false)}
-                    className="btn-primary flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold"
-                    style={{ fontFamily: "'Space Grotesk', sans-serif" }}
-                  >
-                    Book Consultation <ChevronRight size={14} />
-                  </a>
-                </div>
-              </div>
+              <a href="#contact" onClick={() => setMenuOpen(false)} className="btn btn-primary" style={{ padding: "16px", fontSize: 16 }}>
+                Book a consultation <ArrowRight className="arrow" size={18} />
+              </a>
             </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.nav>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

@@ -1,25 +1,34 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Inter, Manrope } from "next/font/google";
 import "./globals.css";
 
+const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+const manrope = Manrope({ subsets: ["latin"], variable: "--font-display", display: "swap" });
+
 export const metadata: Metadata = {
-  title: "ADTS Technologies — Digital Solutions Built in Kashmir",
+  title: "ADTS Technologies — Websites, Apps & Software, Built in Kashmir",
   description:
-    "ADTS Technologies helps businesses, schools, and startups digitally transform through custom software, web development, mobile apps, AI solutions, and digital branding. Based in Kashmir, serving clients worldwide.",
+    "ADTS Technologies builds websites, mobile apps and custom software for startups, schools and businesses — including school management with RFID card attendance. Based in Kashmir, serving clients worldwide.",
   keywords:
-    "software development, web development, mobile app, AI solutions, digital branding, Kashmir, India, ADTS Technologies",
+    "website development, mobile app development, custom software, school management software, RFID attendance, e-commerce, Kashmir, India, ADTS Technologies",
   openGraph: {
-    title: "ADTS Technologies — Digital Solutions Built in Kashmir",
+    title: "ADTS Technologies — Websites, Apps & Software",
     description:
-      "We build digital solutions that help businesses and educational institutions grow. Custom software, mobile apps, AI, and digital branding.",
+      "Websites, mobile apps and custom software for startups, schools and businesses. Built in Kashmir.",
     type: "website",
     locale: "en_US",
+    images: ["/videos/mainvideoweb-poster.jpg"],
   },
   twitter: {
     card: "summary_large_image",
     title: "ADTS Technologies",
-    description:
-      "Premium digital solutions for businesses and schools. Built in Kashmir, serving clients worldwide.",
+    description: "Websites. Apps. Software. Digital Experiences. Built in Kashmir.",
+    images: ["/videos/mainvideoweb-poster.jpg"],
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({
@@ -28,19 +37,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:ital,opsz,wght@0,14..32,300;0,14..32,400;0,14..32,500;0,14..32,600;1,14..32,400&display=swap"
-          rel="stylesheet"
-        />
-      </head>
+    <html lang="en" className={`${inter.variable} ${manrope.variable}`}>
       <body className="antialiased">{children}</body>
     </html>
   );
