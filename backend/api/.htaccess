@@ -1,0 +1,22 @@
+# ADTS API — Apache / LiteSpeed (Hostinger)
+Options -Indexes
+
+# Never serve configuration, libraries or dotfiles
+<FilesMatch "^(config\.php|config\.sample\.php|_bootstrap\.php|_admin\.php)$">
+  Require all denied
+</FilesMatch>
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains" env=HTTPS
+</IfModule>
+
+<IfModule mod_php.c>
+  php_flag display_errors off
+  php_value post_max_size 64K
+</IfModule>

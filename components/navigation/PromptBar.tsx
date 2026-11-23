@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowUp } from "lucide-react";
+import { openAssistant } from "@/lib/assistant";
+import AdtsMark from "@/components/brand/AdtsMark";
 
 const PROMPT_PLACEHOLDERS = [
   "What would you like to build today?",
@@ -20,6 +22,7 @@ const PROMPT_CHIPS = [
   "E-commerce store",
   "Custom software",
   "Business website",
+  "Companies you've worked with",
 ];
 
 /** Brief left for the contact form to pick up (see README / contact section). */
@@ -36,16 +39,16 @@ function useTypewriter(lines: string[], active: boolean) {
       if (!deleting) {
         i++;
         setText(full.slice(0, i));
-        if (i >= full.length) { deleting = true; timer = setTimeout(tick, 1700); return; }
-        timer = setTimeout(tick, 38 + Math.random() * 40);
+        if (i >= full.length) { deleting = true; timer = setTimeout(tick, 1300); return; }
+        timer = setTimeout(tick, 22 + Math.random() * 22);
       } else {
         i--;
         setText(full.slice(0, i));
-        if (i <= 0) { deleting = false; line = (line + 1) % lines.length; timer = setTimeout(tick, 350); return; }
-        timer = setTimeout(tick, 18);
+        if (i <= 0) { deleting = false; line = (line + 1) % lines.length; timer = setTimeout(tick, 220); return; }
+        timer = setTimeout(tick, 10);
       }
     };
-    timer = setTimeout(tick, 600);
+    timer = setTimeout(tick, 350);
     return () => clearTimeout(timer);
   }, [lines, active]);
   return text;
@@ -53,27 +56,18 @@ function useTypewriter(lines: string[], active: boolean) {
 
 function SparkIcon() {
   return (
-    <motion.svg
-      width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"
-      animate={{ rotate: [0, 90, 90, 180], scale: [1, 0.82, 1.08, 1] }}
-      transition={{ duration: 4, repeat: Infinity, ease: [0.65, 0, 0.35, 1], times: [0, 0.35, 0.55, 1] }}
-      style={{ flexShrink: 0 }}
-    >
-      <defs>
-        <linearGradient id="spark-g" x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0" stopColor="#132976" />
-          <stop offset="1" stopColor="#2B57D9" />
-        </linearGradient>
-      </defs>
-      <path d="M12 2c.6 4.6 3.4 7.4 10 10-6.6 2.6-9.4 5.4-10 10-.6-4.6-3.4-7.4-10-10 6.6-2.6 9.4-5.4 10-10Z" fill="url(#spark-g)" />
-      <path d="M19.5 2.5c.2 1.4 1 2.2 2.5 2.5-1.5.3-2.3 1.1-2.5 2.5-.2-1.4-1-2.2-2.5-2.5 1.5-.3 2.3-1.1 2.5-2.5Z" fill="#2B57D9" opacity=".7" />
-    </motion.svg>
+    <span className="spark">
+      {[0, 1, 2, 3, 4].map((i) => <i key={i} className={`p p${i}`} aria-hidden="true" />)}
+      <AdtsMark size={26} animated />
+    </span>
   );
 }
 
 export default function PromptBar({ autoFocus = false, compact = false }: { autoFocus?: boolean; compact?: boolean }) {
   const [value, setValue] = useState("");
   const [focused, setFocused] = useState(false);
+  const [sent, setSent] = useState(0);
+  const [sending, setSending] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const reduce = useReducedMotion();
   const typed = useTypewriter(PROMPT_PLACEHOLDERS, !reduce && value === "");
@@ -84,18 +78,23 @@ export default function PromptBar({ autoFocus = false, compact = false }: { auto
     e.preventDefault();
     const brief = value.trim();
     if (!brief) return;
+    setSent((n) => n + 1);
+    setSending(true);
+    setTimeout(() => setSending(false), 650);
     try { sessionStorage.setItem(BRIEF_STORAGE_KEY, brief); } catch { /* storage unavailable */ }
     window.dispatchEvent(new CustomEvent("adts:brief", { detail: brief }));
-    window.location.hash = "contact";
+    // the shared ADTS Assistant answers, recommends services, or offers the enquiry form
+    openAssistant({ q: brief, source: compact ? "ask_adts" : "hero_prompt" });
+    setValue("");
   };
 
   const showChips = focused && value === "";
 
   return (
-    <div className="prompt-wrap">
+    <div className={`prompt-wrap${focused ? " is-focused" : ""}`}>
       {!compact && <div className="prompt-glow" aria-hidden="true" />}
       <form onSubmit={submit} role="search" aria-label="Tell us what you want to build">
-        <div className={`prompt-border${focused ? " is-focused" : ""}`}>
+        <div className={`prompt-border${focused ? " is-focused" : ""}${sending ? " is-sending" : ""}`}>
           <div className="prompt-inner">
             <SparkIcon />
             <div className="prompt-field">
@@ -112,20 +111,39 @@ export default function PromptBar({ autoFocus = false, compact = false }: { auto
               />
               {!reduce && value === "" && (
                 <span className="prompt-type" aria-hidden="true">
-                  {typed}
+                  {[...typed].map((c, i) => <span key={i} className="tc">{c === " " ? "\u00a0" : c}</span>)}
                   <span className="caret" />
                 </span>
               )}
             </div>
             <motion.button
               type="submit"
-              className="prompt-send"
+              className={`prompt-send${value.trim() ? " is-ready" : ""}`}
               aria-label="Send"
               disabled={!value.trim()}
               animate={value.trim() ? { scale: [1, 1.12, 1] } : { scale: 1 }}
               transition={{ duration: 0.4 }}
             >
-              <ArrowUp size={20} strokeWidth={2.4} />
+              <motion.span
+                key={sent}
+                initial={sent ? { y: 18, opacity: 0 } : false}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1], delay: 0.18 }}
+                style={{ display: "inline-flex" }}
+              >
+                <ArrowUp size={20} strokeWidth={2.4} />
+              </motion.span>
+              {sent > 0 && (
+                <motion.span
+                  key={`fly-${sent}`}
+                  className="fly"
+                  initial={{ y: 0, opacity: 1 }}
+                  animate={{ y: -34, opacity: 0 }}
+                  transition={{ duration: 0.35, ease: [0.55, 0, 0.8, 0.2] }}
+                >
+                  <ArrowUp size={20} strokeWidth={2.4} />
+                </motion.span>
+              )}
             </motion.button>
           </div>
         </div>
@@ -138,7 +156,7 @@ export default function PromptBar({ autoFocus = false, compact = false }: { auto
             initial="hidden"
             animate="show"
             exit="hidden"
-            variants={{ show: { transition: { staggerChildren: 0.045 } }, hidden: {} }}
+            variants={{ show: { transition: { staggerChildren: 0.03 } }, hidden: {} }}
           >
             {PROMPT_CHIPS.map((c) => (
               <motion.button
@@ -146,7 +164,7 @@ export default function PromptBar({ autoFocus = false, compact = false }: { auto
                 type="button"
                 className="prompt-chip"
                 variants={{ hidden: { opacity: 0, y: -8, scale: 0.94 }, show: { opacity: 1, y: 0, scale: 1 } }}
-                transition={{ type: "spring", stiffness: 420, damping: 30 }}
+                transition={{ type: "spring", stiffness: 520, damping: 30 }}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => { setValue(c); inputRef.current?.focus(); }}
               >

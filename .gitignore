@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.development
 
 # vercel
 .vercel
@@ -39,3 +40,32 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# ADTS backend secrets (never commit)
+backend/api/config.php
+adts-config.php
+backend/dev-admin.local.txt
+
+# secrets prepared for upload to Hostinger — never commit
+deploy-private/
+upload-to-public_html/
+
+# --- added for GitHub upload ---
+node_modules/
+.next/
+out/
+dist/
+build/
+.dart_tool/
+Pods/
+.DS_Store
+*.tsbuildinfo
+*.log
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+key.properties
+.claude/settings.local.json
+backend/api/config.php

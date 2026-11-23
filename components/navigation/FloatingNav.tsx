@@ -2,38 +2,48 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import {
   AnimatePresence,
   motion,
+  useMotionValue,
   useMotionValueEvent,
   useScroll,
   useSpring,
 } from "framer-motion";
 import { ArrowRight } from "lucide-react";
+import { usePathname } from "next/navigation";
 import PromptBar from "./PromptBar";
+import AdtsMark from "@/components/brand/AdtsMark";
+import { openAssistant } from "@/lib/assistant";
 
+/* `key` is the on-page section id used for the active-link dot */
 const NAV_LINKS = [
-  { label: "Home", href: "#home" },
-  { label: "About", href: "#about" },
-  { label: "Services", href: "#services" },
-  { label: "Portfolio", href: "#portfolio" },
-  { label: "Products", href: "#products" },
-  { label: "Contact", href: "#contact" },
+  { label: "Home", href: "/#home", key: "home" },
+  { label: "About", href: "/about", key: "about" },
+  { label: "Services", href: "/services", key: "services" },
+  { label: "Portfolio", href: "/portfolio", key: "portfolio" },
+  { label: "Products", href: "/products", key: "products" },
+  { label: "Case Studies", href: "/case-studies", key: "case-studies" },
+  { label: "Contact", href: "/contact", key: "contact" },
 ];
 
 const EASE = [0.16, 1, 0.3, 1] as const;
+const MotionLink = motion.create(Link);
 
 /* ─── Logo: mark glides in along its slant, wordmark wipes in ─── */
 function BrandLogo() {
   return (
-    <a href="#home" className="brand-logo" aria-label="ADTS Technologies — Home">
+    <Link href="/" className="brand-logo" aria-label="ADTS Technologies — Home">
       <motion.span
         style={{ position: "absolute", inset: 0 }}
         initial={{ opacity: 0, x: -14, y: 10 }}
         animate={{ opacity: 1, x: 0, y: 0 }}
         transition={{ duration: 0.9, ease: EASE, delay: 0.15 }}
       >
-        <Image src="/brand/adts-mark.svg" alt="" fill unoptimized preload />
+        <span className="mark-inner">
+          <Image src="/brand/adts-mark.svg" alt="" fill unoptimized preload />
+        </span>
       </motion.span>
       <motion.span
         style={{ position: "absolute", inset: 0 }}
@@ -43,7 +53,39 @@ function BrandLogo() {
       >
         <Image src="/brand/adts-wordmark.svg" alt="ADTS Technologies" fill unoptimized preload />
       </motion.span>
-    </a>
+      <span className="logo-glint" aria-hidden="true" />
+    </Link>
+  );
+}
+
+/* ─── Link label whose letters roll up into brand blue on hover ─── */
+function RollLabel({ text }: { text: string }) {
+  return (
+    <span className="roll" aria-label={text}>
+      {[...text].map((c, i) => (
+        <span key={i} className="roll-ch" aria-hidden="true" style={{ transitionDelay: `${i * 18}ms` }}>{c}</span>
+      ))}
+    </span>
+  );
+}
+
+/* ─── Button that leans toward the cursor ─── */
+function Magnetic({ children }: { children: React.ReactNode }) {
+  const x = useMotionValue(0), y = useMotionValue(0);
+  const sx = useSpring(x, { stiffness: 260, damping: 18, mass: 0.4 });
+  const sy = useSpring(y, { stiffness: 260, damping: 18, mass: 0.4 });
+  return (
+    <motion.span
+      style={{ x: sx, y: sy, display: "inline-flex" }}
+      onMouseMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        x.set((e.clientX - r.left - r.width / 2) * 0.22);
+        y.set((e.clientY - r.top - r.height / 2) * 0.3);
+      }}
+      onMouseLeave={() => { x.set(0); y.set(0); }}
+    >
+      {children}
+    </motion.span>
   );
 }
 
@@ -53,10 +95,14 @@ function useActiveSection(ids: string[]) {
   useEffect(() => {
     const els = ids.map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
     if (!els.length) return;
+    // home sections stay pinned while the next one slides over them, so several can be
+    // "visible" at once: the one latest in the page is the one on top
+    const inBand = new Set<Element>();
     const io = new IntersectionObserver(
       (entries) => {
-        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (visible) setActive(visible.target.id);
+        entries.forEach((e) => (e.isIntersecting ? inBand.add(e.target) : inBand.delete(e.target)));
+        const top = [...inBand].sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)).pop();
+        if (top) setActive(top.id);
       },
       { rootMargin: "-35% 0px -55% 0px", threshold: [0, 0.25, 0.5, 1] }
     );
@@ -66,14 +112,17 @@ function useActiveSection(ids: string[]) {
   return active;
 }
 
-const SECTION_IDS = NAV_LINKS.map((l) => l.href.slice(1));
+const SECTION_IDS = NAV_LINKS.map((l) => l.key);
 
 export default function FloatingNav() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
-  const active = useActiveSection(SECTION_IDS);
+  const sectionActive = useActiveSection(SECTION_IDS);
+  const pathname = usePathname();
+  const route = ["about", "portfolio", "services", "products", "case-studies", "contact"].find((r) => pathname?.startsWith(`/${r}`));
+  const active = route ?? (pathname === "/" ? sectionActive : "");
   const shellRef = useRef<HTMLDivElement>(null);
 
   const { scrollY, scrollYProgress } = useScroll();
@@ -84,6 +133,17 @@ export default function FloatingNav() {
     setScrolled(s);
     if (!s) setAskOpen(false);
   });
+
+  // publish the real header height so the hero video can sit directly under it
+  useEffect(() => {
+    const el = shellRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      if (window.scrollY < 24 && !menuOpen) document.documentElement.style.setProperty("--header-total", `${Math.ceil(el.offsetHeight)}px`);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [menuOpen]);
 
   // lock page scroll behind the mobile sheet
   useEffect(() => {
@@ -114,11 +174,11 @@ export default function FloatingNav() {
             <BrandLogo />
 
             {/* desktop links with a sliding hover pill + active dot */}
-            <nav aria-label="Primary" className="nav-links hidden lg:flex" onMouseLeave={() => setHovered(null)}>
+            <nav aria-label="Primary" className="nav-links hidden xl:flex" onMouseLeave={() => setHovered(null)}>
               {NAV_LINKS.map((link, i) => {
-                const id = link.href.slice(1);
+                const id = link.key;
                 return (
-                  <motion.a
+                  <MotionLink
                     key={link.label}
                     href={link.href}
                     className="nav-link"
@@ -131,11 +191,11 @@ export default function FloatingNav() {
                     {hovered === link.label && (
                       <motion.span layoutId="nav-hover" className="hover-pill" transition={{ type: "spring", stiffness: 420, damping: 34 }} />
                     )}
-                    {link.label}
+                    <RollLabel text={link.label} />
                     {active === id && (
                       <motion.span layoutId="nav-active" className="active-dot" transition={{ type: "spring", stiffness: 380, damping: 30 }} />
                     )}
-                  </motion.a>
+                  </MotionLink>
                 );
               })}
             </nav>
@@ -146,30 +206,33 @@ export default function FloatingNav() {
                   <motion.button
                     key="ask"
                     type="button"
-                    className="ask-pill hidden md:inline-flex"
-                    onClick={() => setAskOpen((o) => !o)}
-                    aria-expanded={askOpen}
+                    className="ask-pill"
+                    onClick={() => { setAskOpen(false); openAssistant({ source: "ask_adts" }); }}
+                    aria-haspopup="dialog"
+                    aria-label="Ask ADTS"
                     initial={{ opacity: 0, scale: 0.85, width: 0 }}
                     animate={{ opacity: 1, scale: 1, width: "auto" }}
                     exit={{ opacity: 0, scale: 0.85, width: 0 }}
                     transition={{ duration: 0.45, ease: EASE }}
                   >
-                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M12 2c.6 4.6 3.4 7.4 10 10-6.6 2.6-9.4 5.4-10 10-.6-4.6-3.4-7.4-10-10 6.6-2.6 9.4-5.4 10-10Z" fill="#2B57D9" />
-                    </svg>
-                    Ask ADTS
+                    <AdtsMark size={18} animated />
+                    <span className="ask-txt">Ask ADTS</span>
                   </motion.button>
                 )}
               </AnimatePresence>
 
-              <a href="#contact" className="btn btn-primary nav-cta hidden sm:inline-flex">
-                Book a consultation
-                <ArrowRight className="arrow" size={16} strokeWidth={2.4} />
-              </a>
+              <span className="hidden sm:inline-flex">
+                <Magnetic>
+                  <Link href="/contact" className="btn btn-primary nav-cta">
+                    Book a consultation
+                    <ArrowRight className="arrow" size={16} strokeWidth={2.4} />
+                  </Link>
+                </Magnetic>
+              </span>
 
               <button
                 type="button"
-                className="menu-btn lg:hidden"
+                className="menu-btn xl:hidden"
                 onClick={() => setMenuOpen((o) => !o)}
                 aria-label={menuOpen ? "Close menu" : "Open menu"}
                 aria-expanded={menuOpen}
@@ -186,17 +249,16 @@ export default function FloatingNav() {
             {((!scrolled && !menuOpen) || askOpen) && (
               <motion.div
                 key={scrolled ? "ask-panel" : "prompt-row"}
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
+                initial={{ height: 0, opacity: 0, overflow: "hidden" }}
+                animate={{ height: "auto", opacity: 1, transitionEnd: { overflow: "visible" } }}
+                exit={{ height: 0, opacity: 0, overflow: "hidden" }}
                 transition={{ duration: 0.5, ease: EASE }}
-                style={{ overflow: "hidden" }}
               >
                 <motion.div
                   initial={{ y: -10 }}
                   animate={{ y: 0 }}
                   transition={{ duration: 0.6, ease: EASE, delay: scrolled ? 0 : 0.45 }}
-                  style={{ padding: scrolled ? "4px 16px 16px" : "2px 24px 18px" }}
+                  style={{ padding: scrolled ? "4px 16px 16px" : "0 24px 16px" }}
                 >
                   <PromptBar autoFocus={scrolled && askOpen} compact={scrolled} />
                 </motion.div>
@@ -212,7 +274,7 @@ export default function FloatingNav() {
       <AnimatePresence>
         {menuOpen && (
           <motion.div
-            className="mobile-sheet lg:hidden"
+            className="mobile-sheet xl:hidden"
             initial={{ opacity: 0, clipPath: "inset(0 0 100% 0)" }}
             animate={{ opacity: 1, clipPath: "inset(0 0 0% 0)" }}
             exit={{ opacity: 0, clipPath: "inset(0 0 100% 0)" }}
@@ -220,7 +282,7 @@ export default function FloatingNav() {
           >
             <nav aria-label="Mobile">
               {NAV_LINKS.map((link, i) => (
-                <motion.a
+                <MotionLink
                   key={link.label}
                   href={link.href}
                   className="m-link"
@@ -231,7 +293,7 @@ export default function FloatingNav() {
                 >
                   <small>0{i + 1}</small>
                   {link.label}
-                </motion.a>
+                </MotionLink>
               ))}
             </nav>
             <motion.div
@@ -240,9 +302,17 @@ export default function FloatingNav() {
               transition={{ duration: 0.6, ease: EASE, delay: 0.5 }}
               style={{ marginTop: "auto", display: "grid", gap: 14 }}
             >
-              <a href="#contact" onClick={() => setMenuOpen(false)} className="btn btn-primary" style={{ padding: "16px", fontSize: 16 }}>
+              <button
+                type="button"
+                className="btn m-ask"
+                onClick={() => { setMenuOpen(false); openAssistant({ source: "ask_adts" }); }}
+                aria-haspopup="dialog"
+              >
+                <AdtsMark size={20} animated /> Ask ADTS a question
+              </button>
+              <Link href="/contact" onClick={() => setMenuOpen(false)} className="btn btn-primary" style={{ padding: "16px", fontSize: 16 }}>
                 Book a consultation <ArrowRight className="arrow" size={18} />
-              </a>
+              </Link>
             </motion.div>
           </motion.div>
         )}
